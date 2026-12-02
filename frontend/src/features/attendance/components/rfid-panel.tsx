@@ -39,8 +39,6 @@ export function RfidPanel({
           inputMode="none"
           autoComplete="off"
           spellCheck={false}
-          aria-label="Lectura de tarjeta RFID"
-          placeholder="Acerca tu tarjeta"
         />
       </div>
     </section>

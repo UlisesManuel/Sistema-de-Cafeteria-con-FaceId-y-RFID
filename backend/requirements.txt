@@ -1,6 +1,10 @@
 fastapi
 uvicorn
-opencv-python
+python-multipart
 numpy
+opencv-python
+setuptools<81
+cmake
+dlib
 face_recognition
 git+https://github.com/ageitgey/face_recognition_models

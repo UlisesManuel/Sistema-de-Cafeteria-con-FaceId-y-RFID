@@ -20,7 +20,9 @@ export interface CoordenadaRostro {
 
 export interface RespuestaAPI {
   status: string;
-  rostros_encontrados: number;
-  identidad?: string;
-  coordenadas: CoordenadaRostro[];
+  identity : string;
+  name : string | null;
+  similaraty : number | null;
+  faces_detected : number;
+  cordinates : CoordenadaRostro[];
 }

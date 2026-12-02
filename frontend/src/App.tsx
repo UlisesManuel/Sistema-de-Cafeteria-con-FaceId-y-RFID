@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState, useCallback } from 'react';
 import './App.css';
 
@@ -20,6 +19,8 @@ import type {
   RespuestaAPI,
 } from './features/attendance/types/attendance.types';
 
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+
 function App() {
   // Referencias de cámara y canvas
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -27,7 +28,7 @@ function App() {
 
   // Estado RFID
   const [rfidStatus, setRfidStatus] = useState<RfidStatus>('waiting');
-  const [rfidUid, setRfidUid] = useState('');
+  const [, setRfidUid] = useState('');
 
   // Estado general de asistencia
   const [attendanceStatus, setAttendanceStatus] =
@@ -189,35 +190,35 @@ function App() {
       const formData = new FormData();
       formData.append('file', blob, 'captura.jpg');
 
-      const response = await fetch(
-        'http://localhost:8000/api/detectar-rostro/',
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
+      const response = await fetch(`${API_URL}/api/detectar-rostro/`, {
+        method: 'POST',
+        body: formData,
+        headers: { 'ngrok-skip-browser-warning': 'true' },
+      });
 
-      const data: RespuestaAPI = await response.json();
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error('El servidor rechazó la solicitud.');
+        // El backend devuelve { detail: "..." } en errores 400/500
+        throw new Error(
+          typeof data?.detail === 'string'
+            ? data.detail
+            : 'El servidor rechazó la solicitud.'
+        );
       }
 
-      setRostros(data.rostros_encontrados);
+      const result = data as RespuestaAPI;
 
-      const recognized =
-        data.identidad?.includes('Bienvenido') ?? false;
+      setRostros(result.faces_detected);
 
-      if (recognized) {
+      if (result.status === 'success') {
         setAttendanceStatus('SUCCESS');
-        setIdentityMessage(
-          data.identidad ?? 'Identidad verificada.'
-        );
+        setIdentityMessage(result.identity || 'Identidad verificada.');
         setCameraMessage('Reconocimiento facial completado.');
       } else {
         setAttendanceStatus('REJECTED');
         setIdentityMessage(
-          data.identidad || 'No se pudo reconocer tu identidad.'
+          result.identity || 'No se pudo reconocer tu identidad.'
         );
         setCameraMessage('No se pudo verificar la identidad.');
       }
