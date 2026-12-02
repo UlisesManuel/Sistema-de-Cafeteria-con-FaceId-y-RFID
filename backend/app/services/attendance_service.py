@@ -3,14 +3,22 @@ import cv2
 import face_recognition
 import numpy as np
 
+from sqlalchemy.orm import Session
+
 from app.facial_recognition.face_service import FaceRecognitionService
 
 
 class AttendanceService:
+
     def __init__(self, face_service: FaceRecognitionService):
         self.face_service = face_service
 
-    def validate_face(self, image_bytes: bytes):
+    def validate_face(
+        self,
+        image_bytes: bytes,
+        alumno_id: int,
+        db: Session
+    ):
 
         # 1. Convertir bytes a imagen
         nparr = np.frombuffer(image_bytes, np.uint8)
@@ -19,18 +27,22 @@ class AttendanceService:
         if image is None:
             raise ValueError("No se pudo procesar la imagen")
 
-        # 2. Redimensionar si la imagen es demasiado grande
+        # 2. Redimensionar imagen
         height, width = image.shape[:2]
 
         if max(height, width) > 1600:
             scale = 1600 / max(height, width)
+
             image = cv2.resize(
                 image,
                 (int(width * scale), int(height * scale))
             )
 
         # 3. Convertir BGR a RGB
-        rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        rgb_image = cv2.cvtColor(
+            image,
+            cv2.COLOR_BGR2RGB
+        )
 
         # 4. Detectar rostros
         face_locations = face_recognition.face_locations(
@@ -39,20 +51,11 @@ class AttendanceService:
             model="hog"
         )
 
-        print(f">>> Dimensiones de imagen: {rgb_image.shape}")
-        print(f">>> Rostros detectados: {len(face_locations)}")
-
         if len(face_locations) == 0:
-            raise ValueError(
-                "No se detectó ningún rostro. "
-                "Intenta con mejor iluminación y mirando de frente."
-            )
+            raise ValueError("No se detectó ningún rostro")
 
         if len(face_locations) > 1:
-            raise ValueError(
-                "Se detectaron varios rostros. "
-                "Solo debe aparecer una persona."
-            )
+            raise ValueError("Se detectaron varios rostros")
 
         # 5. Obtener coordenadas
         coordinates = []
@@ -65,7 +68,7 @@ class AttendanceService:
                 "left": left
             })
 
-        # 6. Obtener codificación facial
+        # 6. Generar encoding del rostro capturado
         encodings = face_recognition.face_encodings(
             rgb_image,
             face_locations,
@@ -75,18 +78,20 @@ class AttendanceService:
 
         if not encodings:
             raise ValueError(
-                "Se detectó un rostro, pero no fue posible codificarlo."
+                "No fue posible generar el encoding facial"
             )
 
         captured_encoding = encodings[0]
 
-        # 7. Reconocer rostro
+        # 7. Comparar con el rostro del alumno RFID
         recognition = self.face_service.recognize_face(
-            captured_encoding
+            captured_encoding,
+            alumno_id,
+            db
         )
 
-        print(f">>> Resultado: {recognition['identity']}")
-        print(f">>> Distancia de reconocimiento: {recognition.get('distance')}")
+        print(f">>> Resultado facial: {recognition['identity']}")
+        print(f">>> Distancia: {recognition['distance']}")
 
         return {
             "status": (

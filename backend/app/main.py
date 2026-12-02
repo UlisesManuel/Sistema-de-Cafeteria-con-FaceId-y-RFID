@@ -1,5 +1,5 @@
+
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,18 +9,24 @@ from app.services.attendance_service import AttendanceService
 from app.routers.attendance import router as attendance_router
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-FACES_DIRECTORY = BASE_DIR / "storage" / "face_data"
-
-face_service = FaceRecognitionService(FACES_DIRECTORY)
-attendance_service = AttendanceService(face_service)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    face_service.load_known_faces()
+
+    # Inicializar servicios
+    face_service = FaceRecognitionService()
+
+    attendance_service = AttendanceService(
+        face_service
+    )
+
+    # Compartir el servicio con los endpoints
     app.state.attendance_service = attendance_service
+
+    print(">>> Servicios de asistencia inicializados")
+
     yield
+
+    print(">>> API de asistencia detenida")
 
 
 app = FastAPI(
